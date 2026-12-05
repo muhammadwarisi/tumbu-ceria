@@ -1,0 +1,75 @@
+======================================================================
+PANDUAN CARA MENJALANKAN PROYEK - TUMBUH CERIA
+======================================================================
+
+1. PRASYARAT
+----------------------------------------------------------------------
+- Pastikan sudah terpasang Node.js (versi 18 ke atas / LTS 20+)
+- Package manager: pnpm (disarankan) atau npm
+
+2. SETTING KONEKSI DATABASE (.env)
+----------------------------------------------------------------------
+Buat file baru bernama: .env
+di folder utama (root proyek ini), lalu isi dengan kredensial database
+PostgreSQL / Supabase Anda:
+
+DATABASE_URL="postgresql://postgres.[PROJECT_REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:6543/postgres?pgbouncer=true&connect_timeout=15"
+DIRECT_URL="postgresql://postgres.[PROJECT_REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres"
+AUTH_SECRET="tumbuh-ceria-dev-auth-secret-ganti-di-produksi-32+"
+
+(Catatan: Contoh lengkap bisa dilihat juga di file .env.example)
+
+3. CARA INSTALL DEPENDENCIES
+----------------------------------------------------------------------
+Buka Terminal / Command Prompt / PowerShell di folder proyek ini, lalu jalankan:
+
+Jika menggunakan pnpm:
+   pnpm install
+
+Jika menggunakan npm:
+   npm install
+
+4. GENERATE PRISMA CLIENT
+----------------------------------------------------------------------
+Setelah instalasi selesai, jalankan:
+
+Jika menggunakan pnpm:
+   pnpm db:generate
+
+Jika menggunakan npm:
+   npx prisma generate
+
+(Opsional - jika database baru/masih kosong, jalankan:
+   pnpm db:push
+   pnpm db:seed
+)
+
+5. MENJALANKAN DEV SERVER
+----------------------------------------------------------------------
+Jalankan perintah:
+
+Jika menggunakan pnpm:
+   pnpm dev
+
+Jika menggunakan npm:
+   npm run dev
+
+Buka browser dan kunjungi:
+http://localhost:3000
+
+6. AKUN DEFAULT
+----------------------------------------------------------------------
+- Admin:
+  Username / Email : admin321
+  Password         : Password321
+
+- Orang Tua:
+  Bisa langsung mendaftar via menu "Daftar sebagai Orang Tua" di aplikasi.
+
+7. TIPS ZIP / PENGIRIMAN
+----------------------------------------------------------------------
+Saat membuat file ZIP proyek ini, JANGAN sertakan folder:
+- node_modules/  (ukuran sangat besar, penerima cukup jalankan 'pnpm install')
+- .next/         (folder cache build otomatis)
+
+======================================================================

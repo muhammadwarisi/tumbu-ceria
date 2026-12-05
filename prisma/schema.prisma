@@ -1,0 +1,232 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+/// Akun orang tua dan admin/petugas. Identifier login disimpan di `email`
+/// (email untuk orang tua, username untuk admin — sesuai UI existing).
+model User {
+  id                String              @id @default(uuid()) @db.Uuid
+  email             String              @unique
+  passwordHash      String              @map("password_hash")
+  role              String
+  name              String
+  phone             String              @default("")
+  status            String              @default("active")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+  children          Child[]
+  contentViews      ContentView[]
+  contentAnswers    ContentAnswer[]
+  authoredContent   EducationContent[]
+  authoredQuestions PretestQuestion[]
+  submissions       PretestSubmission[]
+  kpspAssessments   KpspAssessment[]    @relation("KpspAssessor")
+  screenTimeAnswers ScreenTimeAnswer[]
+
+  @@index([role])
+  @@index([status])
+  @@map("users")
+}
+
+model Child {
+  id          String              @id @default(uuid()) @db.Uuid
+  parentId    String              @map("parent_id") @db.Uuid
+  name        String
+  birth       String              @default("")
+  gender      String
+  status      String              @default("Belum dipantau")
+  initials    String              @default("")
+  color       String              @default("mint")
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+  parent      User                @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  submissions PretestSubmission[]
+  kpspAssessments KpspAssessment[]
+  screenTimeAnswers ScreenTimeAnswer[]
+
+  @@index([parentId])
+  @@map("children")
+}
+
+model PretestQuestion {
+  id           String   @id @default(uuid()) @db.Uuid
+  questionText String   @map("question_text")
+  category     String   @default("Pre-Test")
+  questionType String   @map("question_type")
+  optionsJson  String   @default("[]") @map("options_json")
+  required     Boolean  @default(true)
+  active       Boolean  @default(true)
+  sortOrder    Int      @default(1) @map("sort_order")
+  description  String?
+  createdById  String?  @map("created_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  createdBy    User?    @relation(fields: [createdById], references: [id])
+
+  @@index([category, active])
+  @@index([sortOrder])
+  @@map("pretest_questions")
+}
+
+/// Satu anak hanya boleh mengerjakan Pre-Test satu kali (aturan UI existing).
+model PretestSubmission {
+  id          String          @id @default(uuid()) @db.Uuid
+  formName    String          @default("Pre-Test") @map("form_name")
+  childId     String          @map("child_id") @db.Uuid
+  accountId   String          @map("account_id") @db.Uuid
+  date        String
+  startedAt   DateTime        @default(now()) @map("started_at")
+  submittedAt DateTime        @default(now()) @map("submitted_at")
+  answersJson String          @default("{}") @map("answers_json")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  answers     PretestAnswer[]
+  account     User            @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  child       Child           @relation(fields: [childId], references: [id], onDelete: Cascade)
+
+  @@unique([childId, formName])
+  @@index([accountId])
+  @@index([formName])
+  @@map("pretest_submissions")
+}
+
+model PretestAnswer {
+  id           String            @id @default(uuid()) @db.Uuid
+  submissionId String            @map("submission_id") @db.Uuid
+  questionId   String            @map("question_id")
+  value        String
+  createdAt    DateTime          @default(now()) @map("created_at")
+  submission   PretestSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, questionId])
+  @@index([questionId])
+  @@map("pretest_answers")
+}
+
+model EducationContent {
+  id          String        @id @default(uuid()) @db.Uuid
+  title       String
+  category    String
+  timeLabel   String        @default("") @map("time_label")
+  color       String        @default("mint")
+  description String        @default("")
+  mediaType   String?       @map("media_type")
+  status      String        @default("active")
+  fileUrl     String?       @map("file_url")
+  authorId    String?       @map("author_id") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+  views       ContentView[]
+  questions   ContentQuestion[]
+  author      User?         @relation(fields: [authorId], references: [id])
+
+  @@index([status])
+  @@index([category])
+  @@map("education_contents")
+}
+
+model ContentQuestion {
+  id           String          @id @default(uuid()) @db.Uuid
+  contentId    String          @map("content_id") @db.Uuid
+  questionText String          @map("question_text")
+  optionsJson  String          @default("[]") @map("options_json")
+  required     Boolean         @default(true)
+  sortOrder    Int             @default(1) @map("sort_order")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+  content      EducationContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  answers      ContentAnswer[]
+
+  @@index([contentId])
+  @@map("content_questions")
+}
+
+model ContentAnswer {
+  id         String          @id @default(uuid()) @db.Uuid
+  questionId String          @map("question_id") @db.Uuid
+  userId     String          @map("user_id") @db.Uuid
+  answer     String
+  createdAt  DateTime        @default(now()) @map("created_at")
+  question   ContentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, userId])
+  @@index([userId])
+  @@map("content_answers")
+}
+
+model ContentView {
+  userId       String           @map("user_id") @db.Uuid
+  contentId    String           @map("content_id") @db.Uuid
+  seenAt       DateTime         @default(now()) @map("seen_at")
+  seen         Boolean          @default(false)
+  viewCount    Int              @default(0) @map("view_count")
+  lastViewedAt DateTime         @default(now()) @map("last_viewed_at")
+  content      EducationContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, contentId])
+  @@map("content_views")
+}
+
+model KpspAssessment {
+  id               String   @id @default(uuid()) @db.Uuid
+  childId          String   @map("child_id") @db.Uuid
+  assessmentNumber Int      @map("assessment_number")
+  score            Int
+  assessedById     String   @map("assessed_by_id") @db.Uuid
+  publishedAt      DateTime @default(now()) @map("published_at")
+  createdAt        DateTime @default(now()) @map("created_at")
+  child            Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+  assessedBy       User     @relation("KpspAssessor", fields: [assessedById], references: [id])
+
+  @@unique([childId, assessmentNumber])
+  @@index([childId, publishedAt])
+  @@map("kpsp_assessments")
+}
+
+model ScreenTimeQuestion {
+  id           String            @id @default(uuid()) @db.Uuid
+  week         Int
+  questionText String            @map("question_text")
+  sortOrder    Int               @default(1) @map("sort_order")
+  active       Boolean           @default(true)
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+  answers      ScreenTimeAnswer[]
+
+  @@index([week, active])
+  @@index([sortOrder])
+  @@map("screen_time_questions")
+}
+
+model ScreenTimeAnswer {
+  id           String             @id @default(uuid()) @db.Uuid
+  questionId   String             @map("question_id") @db.Uuid
+  childId      String             @map("child_id") @db.Uuid
+  minutes      Int
+  answeredById String             @map("answered_by_id") @db.Uuid
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+  question     ScreenTimeQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  child        Child              @relation(fields: [childId], references: [id], onDelete: Cascade)
+  answeredBy   User               @relation(fields: [answeredById], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, childId])
+  @@index([childId])
+  @@map("screen_time_answers")
+}
+
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+  updatedBy String?  @map("updated_by")
+
+  @@map("app_settings")
+}
