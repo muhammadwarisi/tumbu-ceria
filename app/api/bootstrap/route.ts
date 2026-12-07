@@ -1,13 +1,11 @@
 import { getSessionClaims, jsonError } from '@/lib/auth'
 import { loadBootstrap } from '@/lib/bootstrap'
-import { ensureSeeded } from '@/lib/seed'
 import { prisma } from '@/lib/prisma'
 import { toAccount } from '@/lib/mappers'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  await ensureSeeded()
   const claims = await getSessionClaims()
   if (!claims) return jsonError('Sesi tidak valid. Silakan masuk kembali.', 401)
   try {

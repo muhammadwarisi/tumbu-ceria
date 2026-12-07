@@ -5,8 +5,17 @@ import { prisma } from './prisma'
 const COOKIE = 'tc_session'
 
 function secret() {
-  const value = process.env.AUTH_SECRET || 'tumbuh-ceria-dev-auth-secret-ganti-di-produksi-32+'
-  return new TextEncoder().encode(value)
+  const value = process.env.AUTH_SECRET?.trim()
+  if (value) {
+    if (process.env.NODE_ENV === 'production' && value.length < 32) {
+      throw new Error('AUTH_SECRET minimal 32 karakter di production.')
+    }
+    return new TextEncoder().encode(value)
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('AUTH_SECRET wajib diisi di production.')
+  }
+  return new TextEncoder().encode('tumbuh-ceria-dev-auth-secret-ganti-di-produksi-32+')
 }
 
 /** Ambil baris pertama yang bermakna dari pesan error (dipakai di error handler API). */

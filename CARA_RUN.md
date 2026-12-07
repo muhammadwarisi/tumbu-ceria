@@ -1,121 +1,135 @@
 # Panduan Menjalankan Proyek Tumbuh Ceria
 
-Dokumen ini berisi panduan langkah demi langkah untuk menjalankan aplikasi **Tumbuh Ceria** dari awal hingga berjalan normal di lingkungan lokal.
+Panduan langkah demi langkah menjalankan aplikasi di lingkungan lokal.
 
 ---
 
-## 1. Prasyarat Sistem
-Pastikan perangkat Anda sudah terpasang:
-- **Node.js**: Versi 18 ke atas (disarankan Node.js 20+ atau 24)
-- **Package Manager**: Disarankan menggunakan **pnpm** (karena proyek memakai `pnpm-lock.yaml`), namun **npm** tetap bisa digunakan.
+## 1. Prasyarat
+
+- **Node.js 20.9+**
+- **npm**
+- Akun **Supabase** dengan database PostgreSQL
+- Bucket **Supabase Storage** bernama `content` (public)
 
 ---
 
-## 2. Konfigurasi Environment (`.env`)
-Aplikasi membutuhkan koneksi ke PostgreSQL (Supabase) dan kunci rahasia autentikasi.
+## 2. Konfigurasi Environment
 
-1. Salin template `.env.example` menjadi `.env`:
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-   *(atau buat file baru bernama `.env` di folder root proyek)*
+Salin template:
 
-2. Buka file `.env` dan sesuaikan nilainya:
-   ```env
-   # Koneksi PostgreSQL Supabase (Pooler port 6543 untuk Prisma ORM)
-   DATABASE_URL="postgresql://postgres.[PROJECT_REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:6543/postgres?pgbouncer=true&connect_timeout=15"
-
-   # Koneksi langsung PostgreSQL Supabase (Direct port 5432)
-   DIRECT_URL="postgresql://postgres.[PROJECT_REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres"
-
-   # Kunci rahasia token session JWT (acak minimal 32 karakter)
-   AUTH_SECRET="tumbuh-ceria-dev-auth-secret-ganti-di-produksi-32+"
-   ```
-
----
-
-## 3. Instalasi Dependencies
-
-Jalankan perintah instalasi paket:
-
-**Menggunakan pnpm (Direkomendasikan):**
 ```bash
-pnpm install
+cp .env.example .env
 ```
 
-*Atau jika menggunakan npm:*
+Di Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Isi `.env`:
+
+```env
+DATABASE_URL="postgresql://postgres.[PROJECT_REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:6543/postgres?pgbouncer=true&connection_limit=1&sslmode=require&connect_timeout=15"
+DIRECT_URL="postgresql://postgres.[PROJECT_REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres?sslmode=require"
+AUTH_SECRET="string-acak-minimal-32-karakter"
+SUPABASE_URL="https://[PROJECT_REF].supabase.co"
+SUPABASE_SERVICE_ROLE_KEY="[SERVICE_ROLE_KEY]"
+SUPABASE_STORAGE_BUCKET="content"
+SEED_ADMIN_EMAIL="admin321"
+SEED_ADMIN_PASSWORD="password-admin-yang-kuat"
+```
+
+Jika muncul `P1000: Authentication failed`, periksa kembali password database Supabase. Password yang salah atau sudah di-reset akan menyebabkan error ini.
+
+---
+
+## 3. Install Dependencies
+
 ```bash
 npm install
 ```
 
 ---
 
-## 4. Sinkronisasi Database & Prisma Client
+## 4. Siapkan Database
 
-Pastikan Prisma Client sudah di-generate sesuai schema proyek:
+Terapkan migrasi:
 
 ```bash
-pnpm db:generate
-# atau: npx prisma generate
+npm run db:deploy
 ```
 
-*(Opsional)* Jika database Supabase masih baru/kosong, sinkronkan tabel dan isi data awal:
+Untuk development yang sedang mengubah schema:
+
 ```bash
-# Sinkronkan skema tabel ke database
-pnpm db:push
-# atau: npx prisma db push
-
-# Isi data awal (Admin default, artikel awal, soal pretest)
-pnpm db:seed
-# atau: npx tsx prisma/seed.ts
+npm run db:migrate
 ```
+
+Isi data awal:
+
+```bash
+npm run db:seed
+```
+
+Seed tidak mereset password admin yang sudah ada.
 
 ---
 
-## 5. Menjalankan Server Aplikasi (Dev Mode)
+## 5. Jalankan Development Server
 
-Mulai development server:
-
-**Menggunakan pnpm:**
-```bash
-pnpm dev
-```
-
-*Atau jika menggunakan npm:*
 ```bash
 npm run dev
 ```
 
-Server akan aktif dan siap diakses di:
-👉 **[http://localhost:3000](http://localhost:3000)**
+Buka http://localhost:3000
 
 ---
 
-## 6. Kredensial Login Default
+## 6. Akun Admin
 
-Setelah aplikasi aktif, Anda dapat login dengan akun default:
+Akun admin dibuat dari `SEED_ADMIN_EMAIL` dan `SEED_ADMIN_PASSWORD` saat menjalankan seed.
 
-### Akun Admin:
-- **Username / Email**: `admin321`
-- **Password**: `Password321`
+- **Username / Email**: sesuai `SEED_ADMIN_EMAIL` (default `admin321`)
+- **Password**: sesuai `SEED_ADMIN_PASSWORD`
 
-### Akun Orang Tua:
-- Dapat mendaftar langsung melalui menu **"Daftar sebagai Orang Tua"** di halaman login.
+Orang tua dapat mendaftar sendiri melalui menu **Daftar sebagai Orang Tua**.
+
+Ganti password default sebelum production.
 
 ---
 
-## 7. Troubleshooting / Perawatan Rutin
+## 7. Media Konten
 
-- **Error: `Environment variable not found: DATABASE_URL`**  
-  Pastikan file `.env` sudah ada di root proyek dan memuat variabel `DATABASE_URL`.
-- **Ingin membersihkan cache build / error stale UI?**  
-  Folder `.next` aman dihapus kapan saja:
-  ```powershell
-  Remove-Item -Recurse -Force .next
-  pnpm dev
-  ```
-- **Build untuk Production:**
-  ```bash
-  pnpm build
-  pnpm start
-  ```
+- Buat bucket `content` di **Supabase Dashboard → Storage** dengan akses **Public**, allowed MIME `image/*`, dan batas 15 MB.
+- **Gambar** diunggah ke Supabase Storage (bucket `content`) melalui signed upload URL.
+- **Video** menggunakan link YouTube dan diputar inline di halaman konten.
+- Format gambar: JPG, PNG, WEBP, GIF, AVIF. Maksimal 15 MB.
+- Video tidak disimpan sebagai file.
+
+Migrasi gambar lama:
+
+```bash
+npm run db:migrate-media
+npm run db:migrate-media -- --apply
+```
+
+---
+
+## 8. Build Production
+
+```bash
+npm run typecheck
+npm run build
+npm start
+```
+
+---
+
+## 9. Troubleshooting
+
+- **Environment variable not found: DATABASE_URL** — pastikan `.env` ada di root proyek.
+- **AUTH_SECRET wajib diisi di production** — isi `AUTH_SECRET` minimal 32 karakter.
+- **Upload gambar gagal** — pastikan bucket `content` public dan service role key benar.
+- **Cache build bermasalah** — hapus `.next` lalu jalankan ulang.
+- **Link YouTube ditolak** — gunakan link video (watch, youtu.be, shorts), bukan playlist atau channel.

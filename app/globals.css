@@ -1679,6 +1679,126 @@ td {
 .file-field small {
   color: #2f8767;
 }
+.media-mode-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: #f2f8f5;
+  border: 1px solid #e0ece5;
+  border-radius: 999px;
+  width: fit-content;
+}
+.media-mode-tab {
+  border: 0;
+  background: transparent;
+  color: #5b7a6d;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.media-mode-tab.active {
+  background: #2f8767;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(47, 135, 103, 0.24);
+}
+.media-field {
+  display: grid;
+  gap: 10px;
+}
+.edit-media-preview,
+.video-url-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #e2ede7;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f8fbf9;
+}
+.edit-media-preview img,
+.video-url-preview img {
+  width: 120px;
+  height: 76px;
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
+}
+.edit-media-preview span,
+.video-url-preview span {
+  padding: 10px 14px 10px 0;
+  font-size: 12px;
+  color: #557166;
+}
+.content-video-card {
+  position: relative;
+  height: clamp(220px, 45vw, 420px);
+  background: #0f1f18;
+  overflow: hidden;
+}
+.content-video-card iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+.video-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(15, 31, 24, 0.78);
+  color: #ffffff;
+  cursor: pointer;
+}
+.video-close:hover {
+  background: rgba(15, 31, 24, 0.94);
+}
+.youtube-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: #0f1f18;
+  cursor: pointer;
+  overflow: hidden;
+}
+.youtube-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  opacity: 0.86;
+  transition: opacity 0.15s ease, transform 0.3s ease;
+}
+.youtube-thumb:hover img {
+  opacity: 1;
+  transform: scale(1.03);
+}
+.youtube-play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #c4302b;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  padding-left: 4px;
+}
 .content-questions-editor {
   display: grid;
   gap: 12px;

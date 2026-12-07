@@ -2,13 +2,11 @@ import { firstMeaningfulLine, jsonError, signSession } from '@/lib/auth'
 import { hashPassword } from '@/lib/password'
 import { prisma } from '@/lib/prisma'
 import { toAccount } from '@/lib/mappers'
-import { ensureSeeded } from '@/lib/seed'
 
 export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request) {
   try {
-    await ensureSeeded()
     const body = await request.json().catch(() => ({}))
     const name = String(body.name || '').trim()
     const phone = String(body.phone || '').trim()

@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { RoleAuthPage, Account } from '../components/role-auth'
 import { api } from '@/lib/api-client'
 import { ageFromBirth } from '@/lib/age'
-import { ArrowDown, ArrowRight, ArrowUp, Baby, BarChart3, BookOpen, CalendarDays, Check, ChevronDown, ChevronRight, ClipboardCheck, Clock3, Download, Eye, EyeOff, FileQuestion, HeartPulse, HelpCircle, LayoutDashboard, LogIn, Menu, MoreHorizontal, Pencil, Plus, Search, Settings, ShieldCheck, Sparkles, Trash2, UserRound, Users, X, Loader2 } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, Baby, BarChart3, BookOpen, CalendarDays, Check, ChevronDown, ChevronRight, ClipboardCheck, Clock3, Download, Eye, EyeOff, FileQuestion, HeartPulse, HelpCircle, LayoutDashboard, LogIn, Menu, MoreHorizontal, Pencil, Play, Plus, Search, Settings, ShieldCheck, Sparkles, Trash2, Upload, UserRound, Users, X, Loader2 } from 'lucide-react'
 import type { Role, Child, Article, FormResponse, QuestionType, Question, KpspAssessment, ScreenTimeQuestion, ScreenTimeAnswer } from '@/lib/types'
+import { normalizeYouTubeUrl, youTubeEmbedUrl, youTubeThumbnailUrl } from '@/lib/youtube'
 import { KpspAssessmentTable } from '@/components/kpsp-table'
 import { KpspParent } from '@/components/kpsp-parent'
 import { ScreenTimeAdmin } from '@/components/screen-time-admin'
@@ -65,7 +66,7 @@ function downloadArticle(a: Article) {
       document.body.removeChild(link)
       return
     } else {
-      window.open(a.fileUrl, '_blank')
+      window.open(a.fileUrl, '_blank', 'noopener,noreferrer')
       return
     }
   }
@@ -326,8 +327,8 @@ function ParentDashboard({ selected, setActive, articles, account, childrenData,
                     </div>
                     <div style={{ fontSize: '13px', fontWeight: 600, color: '#16382b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{art.title}</div>
                   </div>
-                  <Button variant="soft" onClick={() => downloadArticle(art)} style={{ padding: '6px 12px', fontSize: '12px', flexShrink: 0 }} title="Download materi ini">
-                    <Download size={14} /> Unduh
+                  <Button variant="soft" onClick={() => downloadArticle(art)} style={{ padding: '6px 12px', fontSize: '12px', flexShrink: 0 }} title={art.type === 'Video' ? 'Tonton video di YouTube' : 'Download materi ini'}>
+                    {art.type === 'Video' ? <><Play size={14} /> Tonton</> : <><Download size={14} /> Unduh</>}
                   </Button>
                 </div>
               ))}
@@ -549,6 +550,7 @@ function EducationPage({ articles, setArticles, isAdmin, onDelete }: { articles:
   const [openId, setOpenId] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [insightId, setInsightId] = useState<string | null>(null)
+  const [playingId, setPlayingId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [answerError, setAnswerError] = useState('')
   const [answerNotice, setAnswerNotice] = useState('')
@@ -564,6 +566,7 @@ function EducationPage({ articles, setArticles, isAdmin, onDelete }: { articles:
   const requiredComplete = requiredQuestions.every(question => Boolean(myAnswers[question.id]))
 
   const openArticle = (article: Article) => {
+    setPlayingId(null)
     setOpenId(article.id)
     setDraft(article.myAnswers || {})
     setAnswerError('')
@@ -654,15 +657,36 @@ function EducationPage({ articles, setArticles, isAdmin, onDelete }: { articles:
       <div className="children-grid">
         {visible.length === 0 && <div className="panel" style={{ gridColumn: '1/-1', textAlign: 'center', padding: '40px 20px', color: '#7a9187' }}>Belum ada konten.</div>}
         {visible.map(a => (
-          <article key={a.id} className="child-card" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          <article key={a.id} className="child-card" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', gridColumn: a.type === 'Video' ? '1 / -1' : undefined }}>
             {a.type === 'Foto' && a.fileUrl ? (
               <div style={{ height: '180px', overflow: 'hidden', backgroundColor: '#f8f9fa' }}>
                 <img src={a.fileUrl} alt={a.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               </div>
             ) : a.type === 'Video' && a.fileUrl ? (
-              <div style={{ height: '180px', backgroundColor: '#111' }}>
-                <video src={a.fileUrl} controls style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              </div>
+              youTubeEmbedUrl(a.fileUrl) ? (
+                <div className={`content-video-card${playingId === a.id ? ' playing' : ''}`}>
+                  {playingId === a.id ? (
+                    <>
+                      <iframe
+                        src={youTubeEmbedUrl(a.fileUrl) || ''}
+                        title={a.title}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        allowFullScreen
+                      />
+                      <button type="button" className="video-close" onClick={() => setPlayingId(null)} aria-label="Tutup video"><X size={16} /></button>
+                    </>
+                  ) : (
+                    <button type="button" className="youtube-thumb" onClick={() => setPlayingId(a.id)} aria-label={`Putar video ${a.title}`}>
+                      <img src={youTubeThumbnailUrl(a.fileUrl) || ''} alt={a.title} />
+                      <span className="youtube-play"><Play size={24} fill="currentColor" /></span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div style={{ height: '180px', backgroundColor: '#111' }}>
+                  <video src={a.fileUrl} controls style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                </div>
+              )
             ) : (
               <div className={`education-art ${a.color}`} style={{ height: '140px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <BookOpen size={32} opacity={0.4} />
@@ -684,9 +708,9 @@ function EducationPage({ articles, setArticles, isAdmin, onDelete }: { articles:
                 {!isAdmin && a.seen && <span className="content-seen"><Check size={13} /> Selesai</span>}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: 'auto', paddingTop: '14px', borderTop: '1px solid #edf4f0', flexWrap: 'wrap' }}>
-                <Button variant="outline" onClick={() => openArticle(a)} style={{ flex: 1, padding: '8px 12px', minWidth: '94px' }}>Baca</Button>
-                <Button variant="soft" onClick={() => downloadArticle(a)} style={{ padding: '8px 10px', fontSize: '12px' }} title="Download konten">
-                  <Download size={15} />
+                <Button variant="outline" onClick={() => openArticle(a)} style={{ flex: 1, padding: '8px 12px', minWidth: '94px' }}>{a.type === 'Video' ? 'Detail' : 'Baca'}</Button>
+                <Button variant="soft" onClick={() => downloadArticle(a)} style={{ padding: '8px 10px', fontSize: '12px' }} title={a.type === 'Video' ? 'Tonton video di YouTube' : 'Download konten'}>
+                  {a.type === 'Video' ? <Play size={15} /> : <Download size={15} />}
                 </Button>
                 {isAdmin && (
                   <>
@@ -719,18 +743,13 @@ function EducationPage({ articles, setArticles, isAdmin, onDelete }: { articles:
                 <Badge tone="blue"><Eye size={12} /> {open.viewerCount} viewer</Badge>
               </div>
               <Button variant="soft" onClick={() => downloadArticle(open)} style={{ padding: '6px 12px', fontSize: '12px' }}>
-                <Download size={14} /> Download Konten
+                {open.type === 'Video' ? <><Play size={14} /> Tonton di YouTube</> : <><Download size={14} /> Download Konten</>}
               </Button>
             </div>
             <h3 className="content-read-title">{open.title}</h3>
             {open.type === 'Foto' && open.fileUrl && (
               <div style={{ borderRadius: '12px', overflow: 'hidden', marginBottom: '20px' }}>
                 <img src={open.fileUrl} alt={open.title} style={{ width: '100%', height: 'auto', display: 'block', maxHeight: '55vh', objectFit: 'contain', backgroundColor: '#f8f9fa' }} />
-              </div>
-            )}
-            {open.type === 'Video' && open.fileUrl && (
-              <div style={{ borderRadius: '12px', overflow: 'hidden', marginBottom: '20px', backgroundColor: '#000' }}>
-                <video controls src={open.fileUrl} style={{ width: '100%', height: 'auto', display: 'block', maxHeight: '55vh' }} />
               </div>
             )}
             <div className="content-read-body">
@@ -818,33 +837,83 @@ function EducationPage({ articles, setArticles, isAdmin, onDelete }: { articles:
 }
 
 function AdminDashboard({ setActive, onExport, articles, setArticles, accounts, childrenData, responses, kpspAssessments, setKpspAssessments }: { setActive: (s: string) => void; onExport?: () => void; articles?: Article[]; setArticles?: (a: Article[]) => void; accounts?: Account[]; childrenData?: Child[]; responses?: FormResponse[]; kpspAssessments: KpspAssessment[]; setKpspAssessments: (a: KpspAssessment[]) => void }) {
-  const [fileData, setFileData] = useState<{ name: string; type: string; data: string } | null>(null)
+  const [mediaMode, setMediaMode] = useState<'Foto' | 'Video'>('Foto')
+  const [imageFile, setImageFile] = useState<File | null>(null)
+  const [imagePreview, setImagePreview] = useState('')
+  const [youtubeUrl, setYoutubeUrl] = useState('')
   const [desc, setDesc] = useState('')
   const [titleInput, setTitleInput] = useState('')
   const [notice, setNotice] = useState('')
-  const [loading, setLoading] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const parentCount = (accounts || []).filter(a => a.role === 'parent').length
   const childCount = (childrenData || []).length
   const ptCount = (responses || []).filter(r => r.formName === 'Pre-Test').length
   const pubCount = (articles || []).filter(a => a.status === 'active').length
   const today = new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const thumbnail = youTubeThumbnailUrl(youtubeUrl)
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview) URL.revokeObjectURL(imagePreview)
+    }
+  }, [imagePreview])
+
+  const handleImage = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]; if (!f) return
-    const isVid = f.type.startsWith('video'); const isImg = f.type.startsWith('image')
-    if (!isVid && !isImg) { setNotice('Hanya file gambar atau video.'); return }
-    setLoading(true)
-    const reader = new FileReader()
-    reader.onload = () => { setFileData({ name: f.name, type: isVid ? 'Video' : 'Foto', data: reader.result as string }); setLoading(false) }
-    reader.readAsDataURL(f)
+    if (!f.type.startsWith('image/')) { setNotice('Pilih file gambar JPG, PNG, WEBP, GIF, atau AVIF.'); return }
+    if (f.size > 15 * 1024 * 1024) { setNotice('Ukuran gambar maksimal 15 MB.'); return }
+    if (imagePreview) URL.revokeObjectURL(imagePreview)
+    setImageFile(f)
+    setImagePreview(URL.createObjectURL(f))
+    setNotice('')
+  }
+  const switchMediaMode = (mode: 'Foto' | 'Video') => {
+    setMediaMode(mode)
+    setNotice('')
+    if (mode === 'Video') {
+      if (imagePreview) URL.revokeObjectURL(imagePreview)
+      setImageFile(null)
+      setImagePreview('')
+    }
   }
   const publish = async () => {
-    if (!fileData || !desc.trim() || publishing) return
+    if (publishing) return
+    if (!desc.trim()) { setNotice('Deskripsi konten wajib diisi.'); return }
+
+    let mediaPayload: { fileUrl: string; type: 'Foto' | 'Video' } | null = null
+    if (mediaMode === 'Video') {
+      const normalized = normalizeYouTubeUrl(youtubeUrl)
+      if (!normalized) { setNotice('Masukkan link YouTube yang valid (watch, youtu.be, atau shorts).'); return }
+      mediaPayload = { fileUrl: normalized, type: 'Video' }
+    } else if (!imageFile) {
+      setNotice('Pilih gambar terlebih dahulu.')
+      return
+    }
+
     setPublishing(true)
+    setNotice('')
     try {
-      const { article } = await api.createContent({ title: titleInput.trim() || fileData.name, category: 'Edukasi', time: 'Baru', color: 'mint', description: desc, type: fileData.type, fileUrl: fileData.data })
+      if (mediaMode === 'Foto' && imageFile) {
+        const publicUrl = await api.uploadContentImage(imageFile)
+        mediaPayload = { fileUrl: publicUrl, type: 'Foto' }
+      }
+      if (!mediaPayload) return
+      const { article } = await api.createContent({
+        title: titleInput.trim() || imageFile?.name || 'Konten edukasi',
+        category: 'Edukasi',
+        time: 'Baru',
+        color: 'mint',
+        description: desc,
+        type: mediaPayload.type,
+        fileUrl: mediaPayload.fileUrl,
+      })
       if (articles && setArticles) setArticles([article, ...articles])
-      setNotice('Konten berhasil dipublikasikan.'); setDesc(''); setTitleInput(''); setFileData(null)
+      setNotice('Konten berhasil dipublikasikan.')
+      setDesc('')
+      setTitleInput('')
+      setYoutubeUrl('')
+      setImageFile(null)
+      setImagePreview('')
       setTimeout(() => setNotice(''), 3000)
     } catch (err) {
       setNotice(err instanceof Error ? err.message : 'Gagal mempublikasikan konten.')
@@ -884,22 +953,41 @@ function AdminDashboard({ setActive, onExport, articles, setArticles, accounts, 
         <section className="panel" id="cu">
           <div className="panel-heading">
             <div><span className="section-kicker">Konten edukasi</span><h3>Upload konten baru</h3></div>
-            <Badge tone="green">Foto / Video</Badge>
+            <Badge tone="green">Gambar / YouTube</Badge>
           </div>
           <div style={{ display: 'grid', gap: '14px' }}>
             <label>Judul (opsional)<input value={titleInput} onChange={e => setTitleInput(e.target.value)} placeholder="Judul konten..." /></label>
-            <label>Pilih Foto / Video<input type="file" accept="image/*,video/*" onChange={handleFile} /></label>
-            {loading && <p style={{ color: '#769087', fontSize: '12px', margin: 0 }}>Memproses file...</p>}
-            {fileData && (
-              <div style={{ borderRadius: '12px', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
-                {fileData.type === 'Foto' ? <img src={fileData.data} alt="Preview" style={{ width: '100%', maxHeight: '220px', objectFit: 'cover' }} /> : <video src={fileData.data} controls style={{ width: '100%', maxHeight: '220px' }} />}
-                <div style={{ padding: '10px 14px', background: '#f8fbf9', fontSize: '12px', color: '#557166' }}>
-                  <Check size={14} style={{ verticalAlign: 'middle', color: '#2f8767', marginRight: '4px' }} /> <b>{fileData.type}</b> siap dipublikasikan.
-                </div>
+            <div className="media-mode-tabs" role="tablist" aria-label="Jenis media">
+              <button type="button" role="tab" aria-selected={mediaMode === 'Foto'} className={`media-mode-tab${mediaMode === 'Foto' ? ' active' : ''}`} onClick={() => switchMediaMode('Foto')}>Gambar</button>
+              <button type="button" role="tab" aria-selected={mediaMode === 'Video'} className={`media-mode-tab${mediaMode === 'Video' ? ' active' : ''}`} onClick={() => switchMediaMode('Video')}>Video YouTube</button>
+            </div>
+            {mediaMode === 'Foto' ? (
+              <div className="media-field" key="image-field">
+                <label className="file-field">
+                  <span><Upload size={15} /> Pilih gambar</span>
+                  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={handleImage} />
+                  {imageFile && <small>{imageFile.name}</small>}
+                </label>
+                {imagePreview && (
+                  <div className="edit-media-preview">
+                    <img src={imagePreview} alt="Preview gambar" />
+                    <span>Gambar siap dipublikasikan.</span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="media-field" key="video-field">
+                <label>Link YouTube<input value={youtubeUrl} onChange={e => setYoutubeUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></label>
+                {thumbnail && (
+                  <div className="video-url-preview">
+                    <img src={thumbnail} alt="Thumbnail video YouTube" />
+                    <span>Video YouTube siap dipublikasikan.</span>
+                  </div>
+                )}
               </div>
             )}
             <label>Deskripsi<textarea value={desc} onChange={e => setDesc(e.target.value)} placeholder="Tulis deskripsi konten edukasi..." rows={4} style={{ resize: 'vertical' }} /></label>
-            <Button disabled={!fileData || !desc.trim() || loading || publishing} onClick={publish} style={{ width: '100%' }}>{publishing ? <><Loader2 size={14} className="tc-spin" /> Mempublikasikan…</> : 'Publikasikan konten'}</Button>
+            <Button disabled={publishing} onClick={publish} style={{ width: '100%' }}>{publishing ? <><Loader2 size={14} className="tc-spin" /> Mempublikasikan…</> : 'Publikasikan konten'}</Button>
           </div>
         </section>
         <section className="panel">

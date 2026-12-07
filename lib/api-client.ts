@@ -40,13 +40,15 @@ export type ContentQuestionInput = {
   order?: number
 }
 
+export type ContentMediaType = 'Foto' | 'Video'
+
 export type ContentPayload = {
   title?: string
   category?: string
   time?: string
   color?: string
   description: string
-  type?: string
+  type?: ContentMediaType
   fileUrl?: string
   questions?: ContentQuestionInput[]
 }
@@ -105,6 +107,22 @@ export const api = {
   },
   submitPretest(body: { childId: string; answers: Record<string, string> }) {
     return request<{ response: FormResponse; child: Child }>('/api/pretest', { method: 'POST', body: JSON.stringify(body) })
+  },
+  async uploadContentImage(file: File) {
+    const sign = await request<{ signedUrl: string; publicUrl: string }>('/api/uploads/sign', {
+      method: 'POST',
+      body: JSON.stringify({ fileName: file.name, contentType: file.type, size: file.size }),
+    })
+    const res = await fetch(sign.signedUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': file.type || 'application/octet-stream' },
+      body: file,
+    })
+    if (!res.ok) {
+      const raw = await res.text().catch(() => '')
+      throw new Error(raw ? `Upload gambar gagal: ${raw.slice(0, 200)}` : 'Upload gambar gagal.')
+    }
+    return sign.publicUrl
   },
   createContent(body: ContentPayload) {
     return request<{ article: Article }>('/api/content', { method: 'POST', body: JSON.stringify(body) })

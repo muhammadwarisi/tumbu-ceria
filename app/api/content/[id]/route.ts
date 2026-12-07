@@ -1,8 +1,9 @@
-import { getSession, jsonError, requireAdmin } from '@/lib/auth'
+import { firstMeaningfulLine, getSession, jsonError, requireAdmin } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { toArticle, toContentQuestion } from '@/lib/mappers'
 import { saveDataUrlFile } from '@/lib/uploads'
 import { parseContentQuestions } from '@/lib/content-questions'
+import { normalizeYouTubeUrl } from '@/lib/youtube'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,8 +34,42 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     return jsonError(`Pertanyaan "${protectedQuestion.questionText}" sudah memiliki jawaban dan tidak dapat dihapus. Nonaktifkan atau ubah pertanyaannya.`, 409)
   }
 
-  const fileUrl = body.fileUrl ? await saveDataUrlFile(String(body.fileUrl), 'content') : existing.fileUrl
-  const mediaType = body.type !== undefined ? (body.type ? String(body.type) : null) : existing.mediaType
+  const typeProvided = body.type !== undefined
+  const urlProvided = body.fileUrl !== undefined
+  let mediaType: string | null = existing.mediaType
+  let fileUrl: string | null = existing.fileUrl
+
+  if (typeProvided || urlProvided) {
+    const requestedType = typeProvided && body.type !== null ? String(body.type).trim() : ''
+    if (requestedType && requestedType !== 'Foto' && requestedType !== 'Video') {
+      return jsonError('Tipe media tidak valid.', 400)
+    }
+
+    if (typeProvided && !requestedType && !urlProvided) {
+      mediaType = null
+      fileUrl = null
+    } else if (urlProvided) {
+      const rawUrl = String(body.fileUrl || '').trim()
+      if (!rawUrl) return jsonError('File konten wajib diisi.', 400)
+
+      const youtubeUrl = normalizeYouTubeUrl(rawUrl)
+      if (youtubeUrl) {
+        mediaType = 'Video'
+        fileUrl = youtubeUrl
+      } else if (requestedType === 'Video' || (!typeProvided && existing.mediaType === 'Video')) {
+        return jsonError('Link YouTube tidak valid. Gunakan link video YouTube (watch, youtu.be, atau shorts).', 400)
+      } else {
+        try {
+          fileUrl = await saveDataUrlFile(rawUrl, 'content')
+          mediaType = 'Foto'
+        } catch (err) {
+          return jsonError(firstMeaningfulLine(err), 500)
+        }
+      }
+    } else if (requestedType !== (existing.mediaType || '')) {
+      return jsonError('Pilih media baru sesuai tipe yang dipilih.', 400)
+    }
+  }
 
   await prisma.$transaction(async tx => {
     await tx.educationContent.update({

@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react'
 import { Loader2, Save, Upload, X } from 'lucide-react'
-import { api } from '@/lib/api-client'
+import { api, type ContentMediaType } from '@/lib/api-client'
 import type { Article } from '@/lib/types'
+import { normalizeYouTubeUrl, youTubeThumbnailUrl } from '@/lib/youtube'
 import { ContentQuestionsEditor, type EditableContentQuestion } from './content-questions-editor'
 
 export function ContentEditModal({ article, onClose, onSaved }: {
@@ -16,7 +17,10 @@ export function ContentEditModal({ article, onClose, onSaved }: {
   const [time, setTime] = useState('Baru')
   const [description, setDescription] = useState('')
   const [questions, setQuestions] = useState<EditableContentQuestion[]>([])
-  const [file, setFile] = useState<{ data: string; type: string; name: string } | null>(null)
+  const [mediaMode, setMediaMode] = useState<ContentMediaType>('Foto')
+  const [imageFile, setImageFile] = useState<File | null>(null)
+  const [imagePreview, setImagePreview] = useState('')
+  const [youtubeUrl, setYoutubeUrl] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -33,23 +37,48 @@ export function ContentEditModal({ article, onClose, onSaved }: {
       required: question.required,
       order: question.order,
     })))
-    setFile(null)
+    const isVideo = article.type === 'Video'
+    setMediaMode(isVideo ? 'Video' : 'Foto')
+    setYoutubeUrl(isVideo ? article.fileUrl || '' : '')
+    setImageFile(null)
+    setImagePreview('')
     setError('')
   }, [article])
 
+  useEffect(() => {
+    return () => {
+      if (imagePreview) URL.revokeObjectURL(imagePreview)
+    }
+  }, [imagePreview])
+
   if (!article) return null
 
-  const readFile = (input: File | undefined) => {
+  const thumbnail = youTubeThumbnailUrl(youtubeUrl)
+
+  const readImage = (input: File | undefined) => {
     if (!input) return
-    const isImage = input.type.startsWith('image')
-    const isVideo = input.type.startsWith('video')
-    if (!isImage && !isVideo) {
-      setError('Hanya file gambar atau video.')
+    if (!input.type.startsWith('image/')) {
+      setError('Pilih file gambar JPG, PNG, WEBP, GIF, atau AVIF.')
       return
     }
-    const reader = new FileReader()
-    reader.onload = () => setFile({ data: String(reader.result), type: isVideo ? 'Video' : 'Foto', name: input.name })
-    reader.readAsDataURL(input)
+    if (input.size > 15 * 1024 * 1024) {
+      setError('Ukuran gambar maksimal 15 MB.')
+      return
+    }
+    if (imagePreview) URL.revokeObjectURL(imagePreview)
+    setImageFile(input)
+    setImagePreview(URL.createObjectURL(input))
+    setError('')
+  }
+
+  const switchMode = (mode: ContentMediaType) => {
+    setMediaMode(mode)
+    setError('')
+    if (mode === 'Video') {
+      if (imagePreview) URL.revokeObjectURL(imagePreview)
+      setImageFile(null)
+      setImagePreview('')
+    }
   }
 
   const save = async () => {
@@ -60,9 +89,27 @@ export function ContentEditModal({ article, onClose, onSaved }: {
       setError('Setiap pertanyaan harus memiliki teks dan minimal 2 opsi.')
       return
     }
+
+    let mediaPayload: { fileUrl: string; type: ContentMediaType } | null = null
+    if (mediaMode === 'Video') {
+      const normalized = normalizeYouTubeUrl(youtubeUrl)
+      if (!normalized) {
+        setError('Masukkan link YouTube yang valid (watch, youtu.be, atau shorts).')
+        return
+      }
+      mediaPayload = { fileUrl: normalized, type: 'Video' }
+    } else if (article.type === 'Video' && !imageFile) {
+      setError('Pilih file gambar untuk mengganti video.')
+      return
+    }
+
     setSaving(true)
     setError('')
     try {
+      if (mediaMode === 'Foto' && imageFile) {
+        const publicUrl = await api.uploadContentImage(imageFile)
+        mediaPayload = { fileUrl: publicUrl, type: 'Foto' }
+      }
       const { article: updated } = await api.updateContent(article.id, {
         title: title.trim(),
         category: category.trim() || 'Edukasi',
@@ -75,7 +122,7 @@ export function ContentEditModal({ article, onClose, onSaved }: {
           required: question.required,
           order: question.order,
         })),
-        ...(file ? { fileUrl: file.data, type: file.type } : {}),
+        ...(mediaPayload || {}),
       })
       onSaved(updated)
       onClose()
@@ -100,11 +147,43 @@ export function ContentEditModal({ article, onClose, onSaved }: {
             <label>Durasi<input value={time} onChange={event => setTime(event.target.value)} placeholder="5 min baca" /></label>
           </div>
           <label>Deskripsi<textarea rows={4} value={description} onChange={event => setDescription(event.target.value)} placeholder="Tulis deskripsi konten..." /></label>
-          <label className="file-field">
-            <span><Upload size={15} /> Ganti file media (opsional)</span>
-            <input type="file" accept="image/*,video/*" onChange={event => readFile(event.target.files?.[0])} />
-            {file && <small>{file.type}: {file.name}</small>}
-          </label>
+
+          <div className="media-mode-tabs" role="tablist" aria-label="Jenis media">
+            <button type="button" role="tab" aria-selected={mediaMode === 'Foto'} className={`media-mode-tab${mediaMode === 'Foto' ? ' active' : ''}`} onClick={() => switchMode('Foto')}>Gambar</button>
+            <button type="button" role="tab" aria-selected={mediaMode === 'Video'} className={`media-mode-tab${mediaMode === 'Video' ? ' active' : ''}`} onClick={() => switchMode('Video')}>Video YouTube</button>
+          </div>
+
+          {mediaMode === 'Foto' ? (
+            <div className="media-field" key="image-field">
+              <label className="file-field">
+                <span><Upload size={15} /> {article.type === 'Foto' ? 'Ganti gambar (opsional)' : 'Pilih gambar'}</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={event => readImage(event.target.files?.[0])} />
+                {imageFile && <small>Foto: {imageFile.name}</small>}
+              </label>
+              {imagePreview ? (
+                <div className="edit-media-preview">
+                  <img src={imagePreview} alt="Preview gambar baru" />
+                  <span>Gambar baru siap disimpan.</span>
+                </div>
+              ) : article.type === 'Foto' && article.fileUrl ? (
+                <div className="edit-media-preview">
+                  <img src={article.fileUrl} alt="Gambar saat ini" />
+                  <span>Gambar saat ini.</span>
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <div className="media-field" key="video-field">
+              <label>Link YouTube<input value={youtubeUrl} onChange={event => setYoutubeUrl(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></label>
+              {thumbnail && (
+                <div className="video-url-preview">
+                  <img src={thumbnail} alt="Thumbnail video YouTube" />
+                  <span>Video YouTube siap disimpan.</span>
+                </div>
+              )}
+            </div>
+          )}
+
           <ContentQuestionsEditor questions={questions} onChange={setQuestions} />
         </div>
 

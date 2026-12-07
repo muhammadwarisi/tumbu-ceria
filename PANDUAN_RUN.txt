@@ -4,72 +4,89 @@ PANDUAN CARA MENJALANKAN PROYEK - TUMBUH CERIA
 
 1. PRASYARAT
 ----------------------------------------------------------------------
-- Pastikan sudah terpasang Node.js (versi 18 ke atas / LTS 20+)
-- Package manager: pnpm (disarankan) atau npm
+- Node.js 20.9 atau lebih baru
+- npm
+- Database Supabase PostgreSQL
+- Bucket Supabase Storage bernama "content" (public)
 
-2. SETTING KONEKSI DATABASE (.env)
+2. SETTING ENVIRONMENT (.env)
 ----------------------------------------------------------------------
-Buat file baru bernama: .env
-di folder utama (root proyek ini), lalu isi dengan kredensial database
-PostgreSQL / Supabase Anda:
+Salin file .env.example menjadi .env, lalu isi:
 
-DATABASE_URL="postgresql://postgres.[PROJECT_REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:6543/postgres?pgbouncer=true&connect_timeout=15"
-DIRECT_URL="postgresql://postgres.[PROJECT_REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres"
-AUTH_SECRET="tumbuh-ceria-dev-auth-secret-ganti-di-produksi-32+"
+DATABASE_URL="postgresql://postgres.[PROJECT_REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:6543/postgres?pgbouncer=true&connection_limit=1&sslmode=require&connect_timeout=15"
+DIRECT_URL="postgresql://postgres.[PROJECT_REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres?sslmode=require"
+AUTH_SECRET="string-acak-minimal-32-karakter"
+SUPABASE_URL="https://[PROJECT_REF].supabase.co"
+SUPABASE_SERVICE_ROLE_KEY="[SERVICE_ROLE_KEY]"
+SUPABASE_STORAGE_BUCKET="content"
+SEED_ADMIN_EMAIL="admin321"
+SEED_ADMIN_PASSWORD="password-admin-yang-kuat"
 
-(Catatan: Contoh lengkap bisa dilihat juga di file .env.example)
+CATATAN:
+- DATABASE_URL memakai port 6543 (transaction pooler).
+- DIRECT_URL memakai port 5432 (session pooler, untuk migrasi).
+- Jika muncul P1000 Authentication failed, periksa ulang password
+  database Supabase Anda.
 
-3. CARA INSTALL DEPENDENCIES
+3. INSTALL DEPENDENCIES
 ----------------------------------------------------------------------
-Buka Terminal / Command Prompt / PowerShell di folder proyek ini, lalu jalankan:
+Buka terminal di folder proyek, lalu jalankan:
 
-Jika menggunakan pnpm:
-   pnpm install
-
-Jika menggunakan npm:
    npm install
 
-4. GENERATE PRISMA CLIENT
+4. SIAPKAN DATABASE
 ----------------------------------------------------------------------
-Setelah instalasi selesai, jalankan:
+Terapkan migrasi:
 
-Jika menggunakan pnpm:
-   pnpm db:generate
+   npm run db:deploy
 
-Jika menggunakan npm:
-   npx prisma generate
+Isi data awal (admin, artikel, pertanyaan pre-test):
 
-(Opsional - jika database baru/masih kosong, jalankan:
-   pnpm db:push
-   pnpm db:seed
-)
+   npm run db:seed
+
+Seed tidak mereset password admin yang sudah ada.
 
 5. MENJALANKAN DEV SERVER
 ----------------------------------------------------------------------
-Jalankan perintah:
-
-Jika menggunakan pnpm:
-   pnpm dev
-
-Jika menggunakan npm:
    npm run dev
 
-Buka browser dan kunjungi:
+Buka browser:
 http://localhost:3000
 
-6. AKUN DEFAULT
+6. AKUN ADMIN
 ----------------------------------------------------------------------
-- Admin:
-  Username / Email : admin321
-  Password         : Password321
+- Username / Email : sesuai SEED_ADMIN_EMAIL (default admin321)
+- Password         : sesuai SEED_ADMIN_PASSWORD
 
-- Orang Tua:
-  Bisa langsung mendaftar via menu "Daftar sebagai Orang Tua" di aplikasi.
+Orang tua dapat mendaftar sendiri melalui menu
+"Daftar sebagai Orang Tua".
 
-7. TIPS ZIP / PENGIRIMAN
+Ganti password default sebelum production.
+
+7. MEDIA KONTEN
+----------------------------------------------------------------------
+- Buat bucket "content" di Supabase Dashboard > Storage.
+  Set Public, allowed MIME image/*, dan batas 15 MB.
+- Gambar diunggah ke Supabase Storage bucket "content".
+- Video memakai link YouTube dan diputar inline di halaman.
+- Format gambar: JPG, PNG, WEBP, GIF, AVIF (maksimal 15 MB).
+- Video tidak disimpan sebagai file.
+
+Migrasi gambar lama:
+
+   npm run db:migrate-media
+   npm run db:migrate-media -- --apply
+
+8. BUILD PRODUCTION
+----------------------------------------------------------------------
+   npm run typecheck
+   npm run build
+   npm start
+
+9. TIPS ZIP / PENGIRIMAN
 ----------------------------------------------------------------------
 Saat membuat file ZIP proyek ini, JANGAN sertakan folder:
-- node_modules/  (ukuran sangat besar, penerima cukup jalankan 'pnpm install')
+- node_modules/  (penerima cukup menjalankan "npm install")
 - .next/         (folder cache build otomatis)
 
 ======================================================================

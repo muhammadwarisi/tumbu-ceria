@@ -1,8 +1,9 @@
-import { getSession, jsonError, requireAdmin, requireUser } from '@/lib/auth'
+import { firstMeaningfulLine, getSession, jsonError, requireAdmin, requireUser } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { toArticle, toContentQuestion } from '@/lib/mappers'
 import { saveDataUrlFile } from '@/lib/uploads'
 import { parseContentQuestions } from '@/lib/content-questions'
+import { normalizeYouTubeUrl } from '@/lib/youtube'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,14 +31,32 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}))
   const title = String(body.title || '').trim()
   const description = String(body.description || '').trim()
-  const fileUrlRaw = String(body.fileUrl || '')
+  const fileUrlRaw = String(body.fileUrl || '').trim()
+  const rawType = body.type !== undefined && body.type !== null ? String(body.type).trim() : ''
   if (!description) return jsonError('Deskripsi konten wajib diisi.', 400)
   if (!fileUrlRaw) return jsonError('File konten wajib diunggah.', 400)
+  if (rawType && rawType !== 'Foto' && rawType !== 'Video') return jsonError('Tipe media tidak valid.', 400)
 
   const parsed = parseContentQuestions(body.questions)
   if (!Array.isArray(parsed)) return jsonError(parsed.error, 400)
 
-  const fileUrl = await saveDataUrlFile(fileUrlRaw, 'content')
+  let mediaType: 'Foto' | 'Video'
+  let fileUrl: string
+  const youtubeUrl = normalizeYouTubeUrl(fileUrlRaw)
+  if (youtubeUrl) {
+    mediaType = 'Video'
+    fileUrl = youtubeUrl
+  } else if (rawType === 'Video') {
+    return jsonError('Link YouTube tidak valid. Gunakan link video YouTube (watch, youtu.be, atau shorts).', 400)
+  } else {
+    mediaType = 'Foto'
+    try {
+      fileUrl = await saveDataUrlFile(fileUrlRaw, 'content')
+    } catch (err) {
+      return jsonError(firstMeaningfulLine(err), 500)
+    }
+  }
+
   const row = await prisma.educationContent.create({
     data: {
       title: title || 'Konten edukasi',
@@ -45,7 +64,7 @@ export async function POST(request: Request) {
       timeLabel: String(body.time || 'Baru'),
       color: String(body.color || 'mint'),
       description,
-      mediaType: body.type ? String(body.type) : null,
+      mediaType,
       status: 'active',
       fileUrl,
       authorId: session!.id,
